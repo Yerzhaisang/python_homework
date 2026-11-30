@@ -23,8 +23,7 @@ def create_tables(conn):
         CREATE TABLE IF NOT EXISTS subscribers (
             subscriber_id INTEGER PRIMARY KEY,
             name TEXT NOT NULL,
-            address TEXT NOT NULL,
-            UNIQUE (name, address)
+            address TEXT NOT NULL
         )
     """)
     conn.execute("""
@@ -59,14 +58,18 @@ def add_magazine(conn, name, publisher_id):
 
 
 def add_subscriber(conn, name, address):
-    conn.execute("""
-        INSERT INTO subscribers (name, address) VALUES (?, ?)
-        ON CONFLICT (name, address) DO NOTHING
-    """, (name, address))
-    return conn.execute(
+    existing = conn.execute(
         "SELECT subscriber_id FROM subscribers WHERE name = ? AND address = ?",
         (name, address),
-    ).fetchone()[0]
+    ).fetchone()
+    if existing is not None:
+        return existing[0]
+
+    cursor = conn.execute(
+        "INSERT INTO subscribers (name, address) VALUES (?, ?)",
+        (name, address),
+    )
+    return cursor.lastrowid
 
 
 def add_subscription(conn, subscriber_id, magazine_id, expiration_date):
